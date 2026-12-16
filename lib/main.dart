@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/config.dart';
 import 'core/theme.dart';
 import 'providers.dart';
+import 'screens/admin/admin_shell.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/buyer/buyer_shell.dart';
 import 'screens/producer/producer_shell.dart';
@@ -65,6 +66,7 @@ class AuthGate extends ConsumerWidget {
       ),
       data: (p) {
         if (p == null) return const LoginScreen();
+        if (p.role == 'admin') return const AdminShell();
         return p.isProducer ? const ProducerShell() : const BuyerShell();
       },
     );

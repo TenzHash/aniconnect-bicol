@@ -38,3 +38,27 @@ final producerOrdersProvider = FutureProvider.autoDispose<List<OrderModel>>(
 
 final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>(
     (ref) => ref.read(repoProvider).notifications());
+
+final buyerTabProvider = StateProvider<int>((ref) => 0);
+
+final municipalitySupplyProvider = FutureProvider.autoDispose<List<MunicipalitySupply>>(
+    (ref) => ref.read(repoProvider).municipalitySupply());
+
+final priceRecordsProvider = FutureProvider.autoDispose<List<PriceRecord>>(
+    (ref) => ref.read(repoProvider).priceRecords());
+
+/// All active listings, used to compute marketplace (user-submitted) price averages.
+final allActiveListingsProvider = FutureProvider.autoDispose<List<Listing>>(
+    (ref) => ref.read(repoProvider).listings(const ListingFilter()));
+
+final adminStatsProvider = FutureProvider.autoDispose<AdminStats>(
+    (ref) => ref.read(repoProvider).adminStats());
+
+final adminProfilesProvider = FutureProvider.autoDispose<List<Profile>>(
+    (ref) => ref.read(repoProvider).allProfiles());
+
+final adminListingsProvider = FutureProvider.autoDispose<List<Listing>>(
+    (ref) => ref.read(repoProvider).allListings());
+
+final producerRatingProvider = FutureProvider.autoDispose.family<ProducerRating, String>(
+    (ref, producerId) => ref.read(repoProvider).producerRating(producerId));

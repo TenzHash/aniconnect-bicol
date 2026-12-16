@@ -9,7 +9,7 @@ const _listingSelect =
     'producer:profiles!listings_producer_id_fkey(full_name, business_name, verified)';
 
 const _orderSelect =
-    '*, listing:listings(product_name, unit), '
+    '*, review:reviews(id), listing:listings(product_name, unit), '
     'buyer:profiles!orders_buyer_id_fkey(full_name, business_name, phone), '
     'producer:profiles!orders_producer_id_fkey(full_name, business_name, phone)';
 
@@ -166,4 +166,134 @@ class Repository {
       .update({'is_read': true})
       .eq('user_id', uid)
       .eq('is_read', false);
+
+  // ---- Supply map & prices ----
+  Future<List<MunicipalitySupply>> municipalitySupply() async {
+    final rows = await db.rpc('municipality_supply') as List;
+    return rows
+        .map<MunicipalitySupply>((r) => MunicipalitySupply.fromJson(r as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<PriceRecord>> priceRecords() async {
+    final rows = await db
+        .from('price_records')
+        .select('*, municipality:municipalities(name)')
+        .order('recorded_at', ascending: false)
+        .limit(300);
+    return rows.map<PriceRecord>(PriceRecord.fromJson).toList();
+  }
+
+  // ---- Admin (all calls are enforced by RLS; non-admins get no extra rows) ----
+  Future<List<Profile>> allProfiles() async {
+    final rows = await db.from('profiles').select().neq('role', 'admin').order('created_at', ascending: false);
+    return rows.map<Profile>(Profile.fromJson).toList();
+  }
+
+  Future<void> setVerified(String id, bool verified) =>
+      db.from('profiles').update({'verified': verified}).eq('id', id);
+
+  Future<List<Listing>> allListings() async {
+    final rows = await db
+        .from('listings')
+        .select(_listingSelect)
+        .neq('status', 'removed')
+        .order('created_at', ascending: false)
+        .limit(300);
+    return rows.map<Listing>(Listing.fromJson).toList();
+  }
+
+  Future<void> addPriceRecord({
+    required String commodity,
+    required String unit,
+    int? municipalityId,
+    required double price,
+    required String source,
+    required DateTime recordedAt,
+  }) =>
+      db.from('price_records').insert({
+        'commodity': commodity,
+        'unit': unit,
+        'municipality_id': municipalityId,
+        'price': price,
+        'source': source,
+        'recorded_at': recordedAt.toIso8601String().substring(0, 10),
+        'created_by': uid,
+      });
+
+  Future<void> deletePriceRecord(String id) => db.from('price_records').delete().eq('id', id);
+
+  Future<AdminStats> adminStats() async {
+    final profiles = await db.from('profiles').select('role').neq('role', 'admin');
+    final listings = await db.from('listings').select('product_name, status, quantity').neq('status', 'removed');
+    final orders = await db
+        .from('orders')
+        .select('status, listing:listings(municipality:municipalities(name))');
+
+    final producers = profiles.where((r) => r['role'] != 'buyer').length;
+    final active = listings.where((l) => l['status'] == 'active').toList();
+
+    final byMuni = <String, int>{};
+    for (final o in orders) {
+      final name = (((o['listing'] as Map?)?['municipality']) as Map?)?['name'] as String? ?? 'Unknown';
+      byMuni[name] = (byMuni[name] ?? 0) + 1;
+    }
+    final byCommodity = <String, int>{};
+    for (final l in active) {
+      final n = (l['product_name'] as String).trim();
+      byCommodity[n] = (byCommodity[n] ?? 0) + 1;
+    }
+    return AdminStats(
+      producers: producers,
+      buyers: profiles.length - producers,
+      activeListings: active.length,
+      totalOrders: orders.length,
+      completedOrders: orders.where((o) => o['status'] == 'completed').length,
+      cancelledOrders: orders.where((o) => o['status'] == 'cancelled').length,
+      ordersByMunicipality: byMuni,
+      listingsByCommodity: byCommodity,
+    );
+  }
+
+  // ---- Chat ----
+  Stream<List<ChatMessage>> messageStream(String orderId) => db
+      .from('messages')
+      .stream(primaryKey: ['id'])
+      .eq('order_id', orderId)
+      .order('created_at')
+      .map((rows) => rows.map(ChatMessage.fromJson).toList());
+
+  Future<void> sendMessage(String orderId, String body) =>
+      db.from('messages').insert({'order_id': orderId, 'sender_id': uid, 'body': body.trim()});
+
+  // ---- Reviews ----
+  Future<void> submitReview({
+    required String orderId,
+    required String producerId,
+    required int rating,
+    String? comment,
+  }) =>
+      db.from('reviews').insert({
+        'order_id': orderId,
+        'reviewer_id': uid,
+        'producer_id': producerId,
+        'rating': rating,
+        'comment': comment,
+      });
+
+  Future<ProducerRating> producerRating(String producerId) async {
+    final rows = await db.from('reviews').select('rating').eq('producer_id', producerId);
+    if (rows.isEmpty) return const ProducerRating(0, 0);
+    final sum = rows.fold<int>(0, (a, r) => a + (r['rating'] as int));
+    return ProducerRating(sum / rows.length, rows.length);
+  }
+
+  // ---- Reports ----
+  Future<void> reportListing({required String listingId, required String producerId, required String reason}) =>
+      db.from('reports').insert({
+        'reporter_id': uid,
+        'reported_user_id': producerId,
+        'listing_id': listingId,
+        'reason': reason.trim(),
+      });
 }

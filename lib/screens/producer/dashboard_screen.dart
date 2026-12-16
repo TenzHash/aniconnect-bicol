@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers.dart';
 import '../shared/widgets.dart';
 import 'add_listing_screen.dart';
+import 'sales_report_screen.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key, required this.goTo});
@@ -86,6 +87,19 @@ class DashboardScreen extends ConsumerWidget {
               title: const Text('Recorded sales (completed orders)'),
               trailing: Text(sales == null ? '…' : peso.format(sales),
                   style: const TextStyle(fontWeight: FontWeight.bold)),
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const SalesReportScreen())),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.only(top: 10),
+            child: ListTile(
+              leading: const Icon(Icons.bar_chart),
+              title: const Text('Sales reports'),
+              subtitle: const Text('Monthly totals and best sellers'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                  context, MaterialPageRoute(builder: (_) => const SalesReportScreen())),
             ),
           ),
         ]),

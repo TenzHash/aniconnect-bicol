@@ -48,6 +48,34 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     }
   }
 
+  Future<void> _report() async {
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Report this listing'),
+        content: TextField(
+          controller: c,
+          maxLength: 500,
+          maxLines: 3,
+          decoration: const InputDecoration(labelText: 'What is wrong?'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Send report')),
+        ],
+      ),
+    );
+    if (ok != true || c.text.trim().isEmpty) return;
+    try {
+      await ref.read(repoProvider).reportListing(
+          listingId: l.id, producerId: l.producerId, reason: c.text);
+      if (mounted) showSnack(context, 'Report sent to the administrators');
+    } catch (e) {
+      if (mounted) showSnack(context, friendlyError(e));
+    }
+  }
+
   @override
   void dispose() {
     _qty.dispose();
@@ -59,7 +87,13 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
   Widget build(BuildContext context) {
     final q = double.tryParse(_qty.text) ?? 0;
     return Scaffold(
-      appBar: AppBar(title: Text(l.productName)),
+      appBar: AppBar(title: Text(l.productName), actions: [
+        IconButton(
+          tooltip: 'Report listing',
+          icon: const Icon(Icons.flag_outlined),
+          onPressed: _report,
+        ),
+      ]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Center(child: ListingImage(l.imageUrl, size: 220)),
         const SizedBox(height: 16),
@@ -68,6 +102,18 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         const SizedBox(height: 8),
         _row('Category', l.categoryName),
         _row('Producer', l.producerName),
+        Consumer(builder: (_, ref, __) {
+          final r = ref.watch(producerRatingProvider(l.producerId)).valueOrNull;
+          if (r == null) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [
+              const SizedBox(width: 150, child: Text('Rating', style: TextStyle(color: Colors.grey))),
+              const Icon(Icons.star, size: 18, color: Colors.amber),
+              Text(r.count == 0 ? ' No reviews yet' : ' ${r.average.toStringAsFixed(1)} (${r.count})'),
+            ]),
+          );
+        }),
         _row('Location', l.municipalityName),
         _row('Available', '${qty(l.quantity)} ${l.unit}'),
         _row('Minimum order', '${qty(l.minOrder)} ${l.unit}'),

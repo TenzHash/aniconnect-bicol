@@ -130,8 +130,14 @@ class OrderModel {
   final String? buyerPhone;
   final String? producerName;
   final String? producerPhone;
+  final String producerId;
+  final DateTime updatedAt;
+  final bool reviewed;
 
   OrderModel({
+    required this.producerId,
+    required this.updatedAt,
+    this.reviewed = false,
     required this.id,
     required this.listingId,
     required this.quantity,
@@ -157,6 +163,9 @@ class OrderModel {
             ? m['business_name']
             : m['full_name'];
     return OrderModel(
+      producerId: j['producer_id'],
+      updatedAt: DateTime.parse(j['updated_at']).toLocal(),
+      reviewed: _hasRow(j['review']),
       id: j['id'],
       listingId: j['listing_id'],
       quantity: (j['quantity'] as num).toDouble(),
@@ -226,4 +235,105 @@ class ListingFilter {
         verifiedOnly: verifiedOnly ?? this.verifiedOnly,
       );
   static const _keep = Object();
+}
+
+class MunicipalitySupply {
+  final int id;
+  final String name;
+  final String province;
+  final double? lat;
+  final double? lng;
+  final int listingCount;
+  final int producerCount;
+  MunicipalitySupply({
+    required this.id,
+    required this.name,
+    required this.province,
+    this.lat,
+    this.lng,
+    required this.listingCount,
+    required this.producerCount,
+  });
+  factory MunicipalitySupply.fromJson(Map<String, dynamic> j) => MunicipalitySupply(
+        id: j['id'],
+        name: j['name'],
+        province: j['province'],
+        lat: (j['lat'] as num?)?.toDouble(),
+        lng: (j['lng'] as num?)?.toDouble(),
+        listingCount: (j['listing_count'] as num).toInt(),
+        producerCount: (j['producer_count'] as num).toInt(),
+      );
+}
+
+class PriceRecord {
+  final String commodity;
+  final String unit;
+  final double price;
+  final String source;
+  final DateTime recordedAt;
+  final String? municipalityName;
+  PriceRecord({
+    required this.commodity,
+    required this.unit,
+    required this.price,
+    required this.source,
+    required this.recordedAt,
+    this.municipalityName,
+  });
+  factory PriceRecord.fromJson(Map<String, dynamic> j) => PriceRecord(
+        commodity: j['commodity'],
+        unit: j['unit'],
+        price: (j['price'] as num).toDouble(),
+        source: j['source'],
+        recordedAt: DateTime.parse(j['recorded_at']),
+        municipalityName: (j['municipality'] as Map?)?['name'],
+      );
+}
+
+class AdminStats {
+  final int producers;
+  final int buyers;
+  final int activeListings;
+  final int totalOrders;
+  final int completedOrders;
+  final int cancelledOrders;
+  final Map<String, int> ordersByMunicipality;
+  final Map<String, int> listingsByCommodity;
+  AdminStats({
+    required this.producers,
+    required this.buyers,
+    required this.activeListings,
+    required this.totalOrders,
+    required this.completedOrders,
+    required this.cancelledOrders,
+    required this.ordersByMunicipality,
+    required this.listingsByCommodity,
+  });
+  /// Completed orders as a share of orders that reached a final state.
+  double? get completionRate {
+    final closed = completedOrders + cancelledOrders;
+    return closed == 0 ? null : completedOrders / closed;
+  }
+}
+
+bool _hasRow(dynamic v) => v != null && !(v is List && v.isEmpty);
+
+class ChatMessage {
+  final String id;
+  final String senderId;
+  final String body;
+  final DateTime createdAt;
+  ChatMessage({required this.id, required this.senderId, required this.body, required this.createdAt});
+  factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
+        id: j['id'],
+        senderId: j['sender_id'],
+        body: j['body'],
+        createdAt: DateTime.parse(j['created_at']).toLocal(),
+      );
+}
+
+class ProducerRating {
+  final double average;
+  final int count;
+  const ProducerRating(this.average, this.count);
 }

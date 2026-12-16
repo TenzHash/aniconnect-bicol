@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../providers.dart';
+import 'chat_screen.dart';
 
 final peso = NumberFormat.currency(locale: 'en_PH', symbol: '₱', decimalDigits: 2);
 String qty(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
@@ -121,10 +122,18 @@ class OrderCard extends StatelessWidget {
           if (order.note != null && order.note!.isNotEmpty) Text('Note: ${order.note}'),
           Text(DateFormat.yMMMd().add_jm().format(order.createdAt),
               style: const TextStyle(color: Colors.grey, fontSize: 12)),
-          if (actions.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, children: actions),
-          ],
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            OutlinedButton.icon(
+              icon: const Icon(Icons.chat_bubble_outline, size: 18),
+              label: const Text('Chat'),
+              onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => ChatScreen(orderId: order.id, title: order.productName))),
+            ),
+            ...actions,
+          ]),
         ]),
       ),
     );

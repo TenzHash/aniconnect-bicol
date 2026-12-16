@@ -5,6 +5,7 @@ import '../../models/models.dart';
 import '../../providers.dart';
 import '../shared/widgets.dart';
 import 'listing_detail_screen.dart';
+import 'prices_screen.dart';
 
 class MarketplaceScreen extends ConsumerStatefulWidget {
   const MarketplaceScreen({super.key});
@@ -42,6 +43,12 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
       appBar: AppBar(
         title: const Text('AniConnect Bicol'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.trending_up),
+            tooltip: 'Price monitor',
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const PricesScreen())),
+          ),
           Badge(
             isLabelVisible: active > 0,
             label: Text('$active'),

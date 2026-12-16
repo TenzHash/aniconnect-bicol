@@ -15,12 +15,31 @@ Inventory is reserved automatically on acceptance.
 - Supabase schema with Row Level Security, price lock, non-negative inventory,
   enforced order status transitions (`supabase/schema.sql`)
 
-## Not yet included (blueprint "Next" items)
-Admin dashboard (admins are set via SQL), price monitor, supplier map, messaging,
-reviews, FCM push, producer sales reports, multi-item orders.
+- Suppliers tab: OpenStreetMap map with a marker per municipality showing active listing
+  counts, tap to see producers/listings and jump to the filtered marketplace
+- Price monitor (chart icon in the Market tab): reference prices with source and date,
+  plus a separate "marketplace prices" tab averaged from current listings
+
+- Admin app (sign in with an account whose role is `admin`): platform overview (producers,
+  buyers, active listings, orders, completion rate, orders by municipality, most listed
+  commodities), verify/revoke accounts, hide/restore/remove listings, and add reference
+  prices (a source is required)
+
+- Order chat (live, one conversation per order, with a notification to the other party)
+- Buyer reviews (1-5 stars, only after a completed order, one per order) and supplier
+  ratings shown on listing pages
+- Producer sales reports: total recorded sales, monthly totals, best-selling products
+- Report a listing (buyers); reports are stored in the `reports` table
+
+## Not yet included
+FCM push notifications (needs your Firebase project), an admin screen for reviewing
+reports (query the `reports` table in Supabase for now), multi-item orders,
+offline browsing.
 
 ## Setup
-1. Create a Supabase project. In the SQL editor, run `supabase/schema.sql`.
+1. Create a Supabase project. In the SQL editor, run `supabase/schema.sql`, then
+   `supabase/002_map_and_prices.sql` (map coordinates, supply summary, price records), then
+   `supabase/003_chat_reviews.sql` (chat, reviews, reports).
 2. (Dev convenience) Auth > Providers > Email: disable "Confirm email" while testing.
 3. Install Flutter (3.22+), then in this folder generate the Android platform files:
    ```
@@ -28,7 +47,9 @@ reviews, FCM push, producer sales reports, multi-item orders.
    flutter pub get
    ```
    `flutter create .` keeps the existing `lib/` and `pubspec.yaml`.
-4. For photo picking, no extra Android permission is needed on modern Android.
+4. Add internet access for release builds (maps and Supabase need it) in
+   `android/app/src/main/AndroidManifest.xml`, above `<application>`:
+   `<uses-permission android:name="android.permission.INTERNET"/>`
 5. Run:
    ```
    flutter run --dart-define=SUPABASE_URL=https://YOUR-PROJECT.supabase.co \
@@ -41,11 +62,18 @@ reviews, FCM push, producer sales reports, multi-item orders.
    Use the **anon** key only. Never put the service-role key in the app.
 
 ## Make an admin
-`update profiles set role = 'admin' where id = '<user uuid>';` (verify producers by setting
-`verified = true` the same way until the admin screen exists.)
+Sign up normally, then run in the SQL editor:
+`update profiles set role = 'admin' where id = '<user uuid>';`
+Log in again and the app opens the admin screens. Admins verify producers in the
+Accounts tab.
 
 ## Notes
 - Prices in listings are producer-submitted marketplace prices, not official reference prices.
 - Producers enter a public pickup point, never a home address.
 - This code was written without a Flutter SDK in the build environment, so it has not been
   compiled or run. Expect to fix small compile errors on first `flutter run`.
+
+## Reference prices
+The `price_records` table starts empty on purpose: enter figures only from a real source
+(for example DA price monitoring) using the insert example at the bottom of
+`002_map_and_prices.sql`. Only admins can write to it. Municipality marker coordinates are approximate.
