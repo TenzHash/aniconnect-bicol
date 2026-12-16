@@ -1,0 +1,125 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/theme.dart';
+import '../../models/models.dart';
+import '../../providers.dart';
+import '../shared/widgets.dart';
+
+class ListingDetailScreen extends ConsumerStatefulWidget {
+  const ListingDetailScreen({super.key, required this.listing});
+  final Listing listing;
+  @override
+  ConsumerState<ListingDetailScreen> createState() => _ListingDetailScreenState();
+}
+
+class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
+  late final _qty = TextEditingController(text: qty(widget.listing.minOrder));
+  final _note = TextEditingController();
+  bool _busy = false;
+
+  Listing get l => widget.listing;
+
+  Future<void> _request() async {
+    final q = double.tryParse(_qty.text.trim());
+    if (q == null || q <= 0) return showSnack(context, 'Enter a valid quantity');
+    if (q < l.minOrder) {
+      return showSnack(context, 'Minimum order is ${qty(l.minOrder)} ${l.unit}');
+    }
+    if (q > l.quantity) {
+      return showSnack(context, 'Only ${qty(l.quantity)} ${l.unit} available');
+    }
+    setState(() => _busy = true);
+    try {
+      await ref.read(repoProvider).requestOrder(
+            listingId: l.id,
+            quantity: q,
+            note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+          );
+      ref.invalidate(buyerOrdersProvider);
+      if (!mounted) return;
+      showSnack(context, 'Order request sent. The producer will confirm.');
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) showSnack(context, friendlyError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _qty.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = double.tryParse(_qty.text) ?? 0;
+    return Scaffold(
+      appBar: AppBar(title: Text(l.productName)),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Center(child: ListingImage(l.imageUrl, size: 220)),
+        const SizedBox(height: 16),
+        Text('${peso.format(l.price)} / ${l.unit}',
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: kGreen)),
+        const SizedBox(height: 8),
+        _row('Category', l.categoryName),
+        _row('Producer', l.producerName),
+        _row('Location', l.municipalityName),
+        _row('Available', '${qty(l.quantity)} ${l.unit}'),
+        _row('Minimum order', '${qty(l.minOrder)} ${l.unit}'),
+        _row('Harvest / catch date',
+            l.harvestDate == null ? null : DateFormat.yMMMd().format(l.harvestDate!)),
+        _row('Fulfillment', switch (l.fulfillment) {
+          'pickup' => 'Pickup only',
+          'delivery' => 'Delivery by arrangement',
+          _ => 'Pickup / delivery by arrangement',
+        }),
+        _row('Pickup point', l.pickupPoint),
+        if (l.description != null && l.description!.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(l.description!),
+        ],
+        const Divider(height: 32),
+        Text('Request to order', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _qty,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(labelText: 'Quantity (${l.unit})'),
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _note,
+          decoration: const InputDecoration(labelText: 'Note to producer (optional)'),
+        ),
+        const SizedBox(height: 8),
+        Text('Estimated total: ${peso.format(q * l.price)}',
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+        const Text('The final price is locked when you send the request. '
+            'No payment is made in the app; arrange it with the producer.',
+            style: TextStyle(color: Colors.grey, fontSize: 12)),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _busy ? null : _request,
+          icon: const Icon(Icons.send),
+          label: const Text('Send order request'),
+        ),
+      ]),
+    );
+  }
+
+  Widget _row(String label, String? value) => value == null || value.isEmpty
+      ? const SizedBox.shrink()
+      : Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 150, child: Text(label, style: const TextStyle(color: Colors.grey))),
+            Expanded(child: Text(value)),
+          ]),
+        );
+}
