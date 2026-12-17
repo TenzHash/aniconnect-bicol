@@ -126,3 +126,6 @@ its logs (Supabase > Edge Functions > send-push > Logs) on first use.
    This code has never been compiled, so a first round of small fixes is likely.
 The APK is signed with Flutter's debug key, which is fine for testing on your own phone. A Play Store
 release needs your own upload keystore.
+
+Note: `flutter create .` also generates a sample `test/widget_test.dart` that does not match this
+app (it references `MyApp`). If you build locally, delete the `test/` folder or replace the test.
