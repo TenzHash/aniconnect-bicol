@@ -35,17 +35,39 @@ jobs:
       - name: Remove generated sample test
         run: rm -rf test
 
+      # Cache Gradle downloads so most dependencies are not fetched from Maven Central every run.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pubspec.yaml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - run: flutter pub get
 
       # Fail only on real errors. Deprecation notices and style hints are printed but don't block.
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      # Maven Central sometimes answers 429 (too many requests) to shared CI runners.
+      # Retry with a growing pause; the Gradle cache keeps what already downloaded.
       - name: Build release APK
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          flutter build apk --release \
-            --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} \
-            --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+          for attempt in 1 2 3 4; do
+            if flutter build apk --release \
+                 --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+                 --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"; then
+              exit 0
+            fi
+            echo "Build attempt $attempt failed."
+            [ "$attempt" -lt 4 ] && sleep $((attempt * 60))
+          done
+          exit 1
 
       - uses: actions/upload-artifact@v4
         with:
