@@ -13,6 +13,10 @@ import 'screens/producer/producer_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!AppConfig.isConfigured) {
+    runApp(const ConfigErrorApp());
+    return;
+  }
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     anonKey: AppConfig.supabaseAnonKey,
@@ -73,4 +77,28 @@ class AuthGate extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Shown when the APK was built without SUPABASE_URL / SUPABASE_ANON_KEY.
+class ConfigErrorApp extends StatelessWidget {
+  const ConfigErrorApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        home: const Scaffold(
+          body: Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'This build has no Supabase settings.\n\n'
+                'Add the SUPABASE_URL and SUPABASE_ANON_KEY repository secrets on GitHub, '
+                'build the APK again and reinstall it.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ),
+      );
 }

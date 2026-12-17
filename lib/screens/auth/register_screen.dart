@@ -62,6 +62,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         key: _form,
         child: ListView(padding: const EdgeInsets.all(16), children: [
           DropdownButtonFormField<String>(
+            isExpanded: true,
             value: _role,
             decoration: const InputDecoration(labelText: 'I am a'),
             items: roles.entries

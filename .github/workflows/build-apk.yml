@@ -51,6 +51,20 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - name: Check Supabase secrets are set
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Repository secrets SUPABASE_URL and/or SUPABASE_ANON_KEY are empty or missing. Add them under Settings > Secrets and variables > Actions > Repository secrets."
+            exit 1
+          fi
+          case "$SUPABASE_URL" in
+            https://*) ;;
+            *) echo "::error::SUPABASE_URL must look like https://YOUR-PROJECT.supabase.co"; exit 1 ;;
+          esac
+
       # Maven Central sometimes answers 429 (too many requests) to shared CI runners.
       # Retry with a growing pause; the Gradle cache keeps what already downloaded.
       - name: Build release APK
