@@ -62,6 +62,8 @@ class Listing {
   final String fulfillment;
   final String status;
   final String? categoryName;
+  final int? categoryId;
+  final int? municipalityId;
   final String? municipalityName;
   final String? producerName;
   final bool producerVerified;
@@ -81,6 +83,8 @@ class Listing {
     required this.fulfillment,
     required this.status,
     this.categoryName,
+    this.categoryId,
+    this.municipalityId,
     this.municipalityName,
     this.producerName,
     this.producerVerified = false,
@@ -104,6 +108,8 @@ class Listing {
       fulfillment: j['fulfillment'],
       status: j['status'],
       categoryName: (j['category'] as Map?)?['name'],
+      categoryId: j['category_id'],
+      municipalityId: j['municipality_id'],
       municipalityName: (j['municipality'] as Map?)?['name'],
       producerName: producer == null
           ? null
@@ -372,6 +378,47 @@ class AdminReport {
       listingName: (j['listing'] as Map?)?['product_name'],
       reporterName: nm(j['reporter'] as Map?),
       reportedName: nm(j['reported'] as Map?),
+    );
+  }
+}
+
+class SupplierSummary {
+  final int completedOrders;
+  final int reviewCount;
+  final double? avgRating;
+  final int activeListings;
+  const SupplierSummary({
+    required this.completedOrders,
+    required this.reviewCount,
+    this.avgRating,
+    required this.activeListings,
+  });
+  factory SupplierSummary.fromJson(Map<String, dynamic> j) => SupplierSummary(
+        completedOrders: (j['completed_orders'] as num).toInt(),
+        reviewCount: (j['review_count'] as num).toInt(),
+        avgRating: (j['avg_rating'] as num?)?.toDouble(),
+        activeListings: (j['active_listings'] as num).toInt(),
+      );
+}
+
+class ReviewItem {
+  final int rating;
+  final String? comment;
+  final DateTime createdAt;
+  final String? reviewerName;
+  ReviewItem({required this.rating, this.comment, required this.createdAt, this.reviewerName});
+  factory ReviewItem.fromJson(Map<String, dynamic> j) {
+    final r = j['reviewer'] as Map?;
+    final name = r == null
+        ? null
+        : ((r['business_name'] as String?)?.isNotEmpty ?? false)
+            ? r['business_name'] as String
+            : r['full_name'] as String?;
+    return ReviewItem(
+      rating: j['rating'],
+      comment: j['comment'],
+      createdAt: DateTime.parse(j['created_at']).toLocal(),
+      reviewerName: name,
     );
   }
 }

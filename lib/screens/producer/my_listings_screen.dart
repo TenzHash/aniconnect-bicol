@@ -67,6 +67,11 @@ class MyListingsScreen extends ConsumerWidget {
                                       .read(repoProvider)
                                       .updateListing(l.id, {'quantity': n}));
                                 }
+                              case 'edit':
+                                Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                        builder: (_) => AddListingScreen(existing: l)));
                               case 'toggle':
                                 run(() => ref.read(repoProvider).updateListing(l.id,
                                     {'status': l.status == 'active' ? 'hidden' : 'active'}));
@@ -75,6 +80,7 @@ class MyListingsScreen extends ConsumerWidget {
                             }
                           },
                           itemBuilder: (_) => [
+                            const PopupMenuItem(value: 'edit', child: Text('Edit details')),
                             const PopupMenuItem(value: 'stock', child: Text('Adjust stock')),
                             PopupMenuItem(
                                 value: 'toggle',

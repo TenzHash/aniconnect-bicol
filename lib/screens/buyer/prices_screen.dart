@@ -36,14 +36,37 @@ class PricesScreen extends ConsumerWidget {
                     itemCount: list.length,
                     itemBuilder: (_, i) {
                       final r = list[i];
+                      PriceRecord? prev;
+                      for (var j = i + 1; j < list.length; j++) {
+                        final c = list[j];
+                        if (c.commodity.toLowerCase() == r.commodity.toLowerCase() &&
+                            c.unit == r.unit &&
+                            c.municipalityName == r.municipalityName) {
+                          prev = c;
+                          break;
+                        }
+                      }
+                      final delta = prev == null ? null : r.price - prev.price;
                       return ListTile(
                         title: Text(r.commodity),
                         subtitle: Text(
                             '${r.municipalityName ?? 'Region-wide'} · Source: ${r.source}\n'
                             'As of ${DateFormat.yMMMd().format(r.recordedAt)}'),
                         isThreeLine: true,
-                        trailing: Text('${peso.format(r.price)}/${r.unit}',
-                            style: const TextStyle(fontWeight: FontWeight.bold)),
+                        trailing: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text('${peso.format(r.price)}/${r.unit}',
+                                style: const TextStyle(fontWeight: FontWeight.bold)),
+                            if (delta != null && delta != 0)
+                              Text(
+                                  '${delta > 0 ? '▲' : '▼'} ${peso.format(delta.abs())}',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: delta > 0 ? Colors.red : Colors.green)),
+                          ],
+                        ),
                       );
                     },
                   ),

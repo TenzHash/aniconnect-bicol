@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import '../../models/models.dart';
 import '../../providers.dart';
 import '../shared/widgets.dart';
+import 'favorites_screen.dart';
 
 /// Municipality-based supply view: where producers are listing products right now.
 /// Counts come from marketplace listings only, not official production statistics.
@@ -48,7 +49,14 @@ class SuppliersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(municipalitySupplyProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Suppliers by municipality')),
+      appBar: AppBar(title: const Text('Suppliers by municipality'), actions: [
+        IconButton(
+          tooltip: 'Favorite suppliers',
+          icon: const Icon(Icons.favorite_border),
+          onPressed: () => Navigator.push(
+              context, MaterialPageRoute(builder: (_) => const FavoritesScreen())),
+        ),
+      ]),
       body: AsyncBody<List<MunicipalitySupply>>(
         value: data,
         onRetry: () => ref.invalidate(municipalitySupplyProvider),

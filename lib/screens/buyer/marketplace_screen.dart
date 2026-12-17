@@ -83,6 +83,14 @@ class _MarketplaceScreenState extends ConsumerState<MarketplaceScreen> {
         ),
       ),
       body: Column(children: [
+        if (ref.watch(offlineProvider))
+          Container(
+            width: double.infinity,
+            color: Colors.amber.shade100,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: const Text('Offline: showing the listings saved on this phone.',
+                style: TextStyle(fontSize: 12)),
+          ),
         SizedBox(
           height: 52,
           child: cats.maybeWhen(

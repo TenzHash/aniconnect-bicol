@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
@@ -86,6 +88,7 @@ class Repository {
     if (f.municipalityId != null) q = q.eq('municipality_id', f.municipalityId!);
     if (f.maxPrice != null) q = q.lte('price', f.maxPrice!);
     final rows = await q.order('created_at', ascending: false);
+    if (_isDefaultFilter(f)) _saveCache(rows);
     var list = rows.map<Listing>(Listing.fromJson).toList();
     if (f.verifiedOnly) list = list.where((l) => l.producerVerified).toList();
     return list;
@@ -322,4 +325,115 @@ class Repository {
 
   Future<void> setReportStatus(String id, String status) =>
       db.from('reports').update({'status': status}).eq('id', id);
+
+  // ---- Offline cache for the unfiltered marketplace ----
+  static const _cacheKey = 'cache_listings_v1';
+
+  bool _isDefaultFilter(ListingFilter f) =>
+      f.query.trim().isEmpty &&
+      f.categoryId == null &&
+      f.municipalityId == null &&
+      f.maxPrice == null &&
+      !f.verifiedOnly;
+
+  Future<void> _saveCache(List<Map<String, dynamic>> rows) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_cacheKey, jsonEncode(rows));
+    } catch (_) {}
+  }
+
+  Future<List<Listing>?> _readCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cacheKey);
+      if (raw == null) return null;
+      return (jsonDecode(raw) as List)
+          .map<Listing>((e) => Listing.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<Listing> _applyFilter(List<Listing> all, ListingFilter f) {
+    final q = f.query.trim().toLowerCase();
+    return all
+        .where((l) =>
+            (q.isEmpty || l.productName.toLowerCase().contains(q)) &&
+            (f.categoryId == null || l.categoryId == f.categoryId) &&
+            (f.municipalityId == null || l.municipalityId == f.municipalityId) &&
+            (f.maxPrice == null || l.price <= f.maxPrice!) &&
+            (!f.verifiedOnly || l.producerVerified))
+        .toList();
+  }
+
+  /// Falls back to the last saved marketplace when the network is unavailable.
+  Future<({List<Listing> items, bool offline})> listingsWithCache(ListingFilter f) async {
+    try {
+      return (items: await listings(f), offline: false);
+    } catch (e) {
+      if (e is PostgrestException) rethrow; // a real server/permission error, not connectivity
+      final cached = await _readCache();
+      if (cached == null) rethrow;
+      return (items: _applyFilter(cached, f), offline: true);
+    }
+  }
+
+  // ---- Supplier profile & favorites ----
+  Future<Profile?> supplierProfile(String id) async {
+    final row = await db.from('profiles').select().eq('id', id).maybeSingle();
+    return row == null ? null : Profile.fromJson(row);
+  }
+
+  Future<SupplierSummary> supplierSummary(String id) async {
+    final rows = await db.rpc('supplier_summary', params: {'pid': id}) as List;
+    return SupplierSummary.fromJson(rows.first as Map<String, dynamic>);
+  }
+
+  Future<List<ReviewItem>> supplierReviews(String id) async {
+    final rows = await db
+        .from('reviews')
+        .select('rating, comment, created_at, '
+            'reviewer:profiles!reviews_reviewer_id_fkey(full_name, business_name)')
+        .eq('producer_id', id)
+        .order('created_at', ascending: false)
+        .limit(20);
+    return rows.map<ReviewItem>(ReviewItem.fromJson).toList();
+  }
+
+  Future<List<Listing>> supplierListings(String id) async {
+    final rows = await db
+        .from('listings')
+        .select(_listingSelect)
+        .eq('producer_id', id)
+        .eq('status', 'active')
+        .gt('quantity', 0)
+        .order('created_at', ascending: false);
+    return rows.map<Listing>(Listing.fromJson).toList();
+  }
+
+  Future<Set<String>> favoriteIds() async {
+    final rows = await db.from('favorites').select('producer_id').eq('buyer_id', uid);
+    return rows.map<String>((r) => r['producer_id'] as String).toSet();
+  }
+
+  Future<void> setFavorite(String producerId, bool on) async {
+    if (on) {
+      await db.from('favorites').insert({'buyer_id': uid, 'producer_id': producerId});
+    } else {
+      await db.from('favorites').delete().eq('buyer_id', uid).eq('producer_id', producerId);
+    }
+  }
+
+  Future<List<Profile>> favoriteProducers() async {
+    final rows = await db
+        .from('favorites')
+        .select('producer:profiles!favorites_producer_id_fkey(*)')
+        .eq('buyer_id', uid)
+        .order('created_at', ascending: false);
+    return rows
+        .map<Profile>((r) => Profile.fromJson(r['producer'] as Map<String, dynamic>))
+        .toList();
+  }
 }

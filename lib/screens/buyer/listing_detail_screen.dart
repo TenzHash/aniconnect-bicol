@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../providers.dart';
 import '../shared/widgets.dart';
+import 'supplier_profile_screen.dart';
 
 class ListingDetailScreen extends ConsumerStatefulWidget {
   const ListingDetailScreen({super.key, required this.listing});
@@ -99,9 +100,36 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         const SizedBox(height: 16),
         Text('${peso.format(l.price)} / ${l.unit}',
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: kGreen)),
+        Consumer(builder: (_, ref, __) {
+          final recs = ref.watch(priceRecordsProvider).valueOrNull;
+          if (recs == null) return const SizedBox.shrink();
+          final name = l.productName.trim().toLowerCase();
+          final match = recs
+              .where((r) => r.commodity.trim().toLowerCase() == name && r.unit == l.unit)
+              .toList();
+          if (match.isEmpty) return const SizedBox.shrink();
+          final r = match.first; // records arrive newest first
+          final diff = l.price - r.price;
+          final cmp = diff == 0
+              ? 'same as the reference price'
+              : '${peso.format(diff.abs())} ${diff > 0 ? 'above' : 'below'} the reference price';
+          return Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+                'Reference: ${peso.format(r.price)}/${r.unit} '
+                '(${r.source}, ${DateFormat.yMMMd().format(r.recordedAt)}), this listing is $cmp.',
+                style: const TextStyle(color: Colors.grey, fontSize: 12)),
+          );
+        }),
         const SizedBox(height: 8),
         _row('Category', l.categoryName),
-        _row('Producer', l.producerName),
+        InkWell(
+          onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (_) => SupplierProfileScreen(producerId: l.producerId))),
+          child: _row('Producer', '${l.producerName ?? ''}  ›  view profile'),
+        ),
         Consumer(builder: (_, ref, __) {
           final r = ref.watch(producerRatingProvider(l.producerId)).valueOrNull;
           if (r == null) return const SizedBox.shrink();

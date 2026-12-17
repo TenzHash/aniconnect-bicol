@@ -28,8 +28,18 @@ final categoriesProvider =
 
 final listingFilterProvider = StateProvider<ListingFilter>((ref) => const ListingFilter());
 
-final listingsProvider = FutureProvider.autoDispose<List<Listing>>(
-    (ref) => ref.read(repoProvider).listings(ref.watch(listingFilterProvider)));
+final offlineProvider = StateProvider<bool>((ref) => false);
+
+final listingsProvider = FutureProvider.autoDispose<List<Listing>>((ref) async {
+  final filter = ref.watch(listingFilterProvider);
+  final r = await ref.read(repoProvider).listingsWithCache(filter);
+  Future.microtask(() {
+    try {
+      ref.read(offlineProvider.notifier).state = r.offline;
+    } catch (_) {}
+  });
+  return r.items;
+});
 
 final myListingsProvider = FutureProvider.autoDispose<List<Listing>>(
     (ref) => ref.read(repoProvider).myListings());
@@ -69,3 +79,21 @@ final producerRatingProvider = FutureProvider.autoDispose.family<ProducerRating,
 
 final adminReportsProvider = FutureProvider.autoDispose<List<AdminReport>>(
     (ref) => ref.read(repoProvider).reports());
+
+final favoriteIdsProvider = FutureProvider.autoDispose<Set<String>>(
+    (ref) => ref.read(repoProvider).favoriteIds());
+
+final favoriteProducersProvider = FutureProvider.autoDispose<List<Profile>>(
+    (ref) => ref.read(repoProvider).favoriteProducers());
+
+final supplierProfileProvider = FutureProvider.autoDispose.family<Profile?, String>(
+    (ref, id) => ref.read(repoProvider).supplierProfile(id));
+
+final supplierSummaryProvider = FutureProvider.autoDispose.family<SupplierSummary, String>(
+    (ref, id) => ref.read(repoProvider).supplierSummary(id));
+
+final supplierReviewsProvider = FutureProvider.autoDispose.family<List<ReviewItem>, String>(
+    (ref, id) => ref.read(repoProvider).supplierReviews(id));
+
+final supplierListingsProvider = FutureProvider.autoDispose.family<List<Listing>, String>(
+    (ref, id) => ref.read(repoProvider).supplierListings(id));

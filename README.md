@@ -36,15 +36,27 @@ Inventory is reserved automatically on acceptance.
   with in-app alerts only.
 - Admin Reports screen (Listings tab > Reports): hide a reported listing, resolve or dismiss
 
+- Supplier profile pages (rating, completed orders, current listings, reviews) and favorite
+  suppliers (heart icon; favorites list in the Suppliers tab). Favoriting a supplier means you
+  are alerted when they post a new listing.
+- Edit an existing listing (My Products > menu > Edit details)
+- Low-stock and sold-out alerts for producers
+- Listing pages compare the producer's price with the latest matching reference price
+  (matched by exact product name and unit); the price monitor shows up/down changes
+- Offline browsing: the last loaded marketplace is saved on the phone and shown (with a
+  banner) when there is no connection; search and filters work on the saved copy
+
 ## Not yet included
-Multi-item orders, offline browsing, showing push alerts while the app is open
-(they appear in the Alerts tab), opening the related order when a push is tapped.
+Multi-item orders (one product per order for now), showing push alerts while the app is
+open (they appear in the Alerts tab), opening the related order when a push is tapped,
+cooperative member management.
 
 ## Setup
 1. Create a Supabase project. In the SQL editor, run `supabase/schema.sql`, then
    `supabase/002_map_and_prices.sql` (map coordinates, supply summary, price records), then
    `supabase/003_chat_reviews.sql` (chat, reviews, reports), then `supabase/004_push.sql`
-   (device tokens, only needed for push).
+   (device tokens, only needed for push), then `supabase/005_favorites_stock.sql`
+   (favorites, supplier summary, stock alerts).
 2. (Dev convenience) Auth > Providers > Email: disable "Confirm email" while testing.
 3. Install Flutter (3.22+), then in this folder generate the Android platform files:
    ```
@@ -103,3 +115,14 @@ The `price_records` table starts empty on purpose: enter figures only from a rea
 Keep the service-account JSON out of the app and out of version control.
 The function was written without a Deno/Firebase environment to test in, so check
 its logs (Supabase > Edge Functions > send-push > Logs) on first use.
+
+## Build without installing Flutter (GitHub Actions)
+1. Create a GitHub repository and push this folder to its `main` branch.
+2. Repo > Settings > Secrets and variables > Actions: add `SUPABASE_URL` and `SUPABASE_ANON_KEY`
+   (anon key only).
+3. Actions tab > "Build APK" > Run workflow. It generates the Android files, runs
+   `flutter analyze`, builds a release APK and attaches it to the run as `aniconnect-bicol-apk`.
+4. If `flutter analyze` reports errors, paste them to Claude and they can be fixed in one pass.
+   This code has never been compiled, so a first round of small fixes is likely.
+The APK is signed with Flutter's debug key, which is fine for testing on your own phone. A Play Store
+release needs your own upload keystore.

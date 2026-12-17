@@ -6,10 +6,13 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme.dart';
+import '../../models/models.dart';
 import '../../providers.dart';
+import '../shared/widgets.dart' show qty;
 
 class AddListingScreen extends ConsumerStatefulWidget {
-  const AddListingScreen({super.key});
+  const AddListingScreen({super.key, this.existing});
+  final Listing? existing;
   @override
   ConsumerState<AddListingScreen> createState() => _AddListingScreenState();
 }
@@ -36,6 +39,20 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
   void initState() {
     super.initState();
     _municipalityId = ref.read(profileProvider).valueOrNull?.municipalityId;
+    final e = widget.existing;
+    if (e != null) {
+      _name.text = e.productName;
+      _desc.text = e.description ?? '';
+      _qty.text = qty(e.quantity);
+      _price.text = e.price.toString();
+      _min.text = qty(e.minOrder);
+      _pickup.text = e.pickupPoint ?? '';
+      if (units.contains(e.unit)) _unit = e.unit;
+      _fulfillment = e.fulfillment;
+      _categoryId = e.categoryId;
+      _municipalityId = e.municipalityId ?? _municipalityId;
+      _harvest = e.harvestDate;
+    }
   }
 
   Future<void> _pick() async {
@@ -49,7 +66,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
     try {
       final repo = ref.read(repoProvider);
       final url = _image == null ? null : await repo.uploadImage(_image!);
-      await repo.createListing({
+      final data = <String, dynamic>{
         'product_name': _name.text.trim(),
         'description': _desc.text.trim().isEmpty ? null : _desc.text.trim(),
         'image_url': url,
@@ -62,11 +79,17 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
         'harvest_date': _harvest == null ? null : DateFormat('yyyy-MM-dd').format(_harvest!),
         'pickup_point': _pickup.text.trim().isEmpty ? null : _pickup.text.trim(),
         'fulfillment': _fulfillment,
-      });
+      };
+      if (widget.existing != null) {
+        if (url == null) data.remove('image_url'); // keep the current photo
+        await repo.updateListing(widget.existing!.id, data);
+      } else {
+        await repo.createListing(data);
+      }
       ref.invalidate(myListingsProvider);
       ref.invalidate(listingsProvider);
       if (!mounted) return;
-      showSnack(context, 'Listing published');
+      showSnack(context, widget.existing == null ? 'Listing published' : 'Listing updated');
       Navigator.pop(context);
     } catch (e) {
       if (mounted) showSnack(context, friendlyError(e));
@@ -93,7 +116,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
     final cats = ref.watch(categoriesProvider);
     final munis = ref.watch(municipalitiesProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Add product')),
+      appBar: AppBar(title: Text(widget.existing == null ? 'Add product' : 'Edit product')),
       body: Form(
         key: _form,
         child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -103,7 +126,12 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
               height: 160,
               decoration: BoxDecoration(
                   color: Colors.green.shade50, borderRadius: BorderRadius.circular(12)),
-              child: _image == null
+              child: _image == null && widget.existing?.imageUrl != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.network(widget.existing!.imageUrl!,
+                          fit: BoxFit.cover, width: double.infinity))
+                  : _image == null
                   ? const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       Icon(Icons.add_a_photo_outlined, size: 40),
                       Text('Add product photo'),
@@ -233,7 +261,7 @@ class _AddListingScreenState extends ConsumerState<AddListingScreen> {
             child: _busy
                 ? const SizedBox(
                     height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('Publish listing'),
+                : Text(widget.existing == null ? 'Publish listing' : 'Save changes'),
           ),
         ]),
       ),
