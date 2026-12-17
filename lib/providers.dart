@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'models/models.dart';
+import 'services/push_service.dart';
 import 'services/repository.dart';
 
 final supabaseProvider = Provider<SupabaseClient>((ref) => Supabase.instance.client);
@@ -13,7 +14,10 @@ final repoProvider = Provider<Repository>((ref) => Repository(ref.watch(supabase
 
 final profileProvider = FutureProvider<Profile?>((ref) async {
   ref.watch(authStateProvider);
-  return ref.read(repoProvider).myProfile();
+  final repo = ref.read(repoProvider);
+  final p = await repo.myProfile();
+  if (p != null) PushService.register(repo); // fire and forget; failures are ignored
+  return p;
 });
 
 final municipalitiesProvider =
@@ -62,3 +66,6 @@ final adminListingsProvider = FutureProvider.autoDispose<List<Listing>>(
 
 final producerRatingProvider = FutureProvider.autoDispose.family<ProducerRating, String>(
     (ref, producerId) => ref.read(repoProvider).producerRating(producerId));
+
+final adminReportsProvider = FutureProvider.autoDispose<List<AdminReport>>(
+    (ref) => ref.read(repoProvider).reports());

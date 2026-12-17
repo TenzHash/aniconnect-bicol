@@ -31,15 +31,20 @@ Inventory is reserved automatically on acceptance.
 - Producer sales reports: total recorded sales, monthly totals, best-selling products
 - Report a listing (buyers); reports are stored in the `reports` table
 
+- Push notifications (optional, FCM): the app registers each device and a Supabase Edge
+  Function pushes every new in-app alert. Without Firebase set up, the app still works
+  with in-app alerts only.
+- Admin Reports screen (Listings tab > Reports): hide a reported listing, resolve or dismiss
+
 ## Not yet included
-FCM push notifications (needs your Firebase project), an admin screen for reviewing
-reports (query the `reports` table in Supabase for now), multi-item orders,
-offline browsing.
+Multi-item orders, offline browsing, showing push alerts while the app is open
+(they appear in the Alerts tab), opening the related order when a push is tapped.
 
 ## Setup
 1. Create a Supabase project. In the SQL editor, run `supabase/schema.sql`, then
    `supabase/002_map_and_prices.sql` (map coordinates, supply summary, price records), then
-   `supabase/003_chat_reviews.sql` (chat, reviews, reports).
+   `supabase/003_chat_reviews.sql` (chat, reviews, reports), then `supabase/004_push.sql`
+   (device tokens, only needed for push).
 2. (Dev convenience) Auth > Providers > Email: disable "Confirm email" while testing.
 3. Install Flutter (3.22+), then in this folder generate the Android platform files:
    ```
@@ -77,3 +82,24 @@ Accounts tab.
 The `price_records` table starts empty on purpose: enter figures only from a real source
 (for example DA price monitoring) using the insert example at the bottom of
 `002_map_and_prices.sql`. Only admins can write to it. Municipality marker coordinates are approximate.
+
+## Push notifications setup (optional)
+1. Firebase console: create a project, add an Android app with package name
+   `com.aniconnect.aniconnect_bicol` (or the one you used with `flutter create --org`),
+   download `google-services.json` into `android/app/`.
+2. Apply the Google services Gradle plugin as shown in the Firebase "Add Firebase to your
+   Android app" step for your Flutter version (new templates: `android/settings.gradle`
+   plugins block and `android/app/build.gradle`).
+3. Add to `AndroidManifest.xml` above `<application>` (Android 13+ alerts):
+   `<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>`
+4. Firebase console > Project settings > Service accounts > generate a private key (JSON).
+5. Deploy the function and set its secrets (Supabase CLI):
+   ```
+   supabase functions deploy send-push --no-verify-jwt
+   supabase secrets set FIREBASE_SERVICE_ACCOUNT="$(cat service-account.json)" WEBHOOK_SECRET=<long random string>
+   ```
+6. Supabase dashboard > Database > Webhooks > create: table `notifications`, event INSERT,
+   target the `send-push` Edge Function, header `x-webhook-secret: <same string>`.
+Keep the service-account JSON out of the app and out of version control.
+The function was written without a Deno/Firebase environment to test in, so check
+its logs (Supabase > Edge Functions > send-push > Logs) on first use.

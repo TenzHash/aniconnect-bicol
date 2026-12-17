@@ -337,3 +337,41 @@ class ProducerRating {
   final int count;
   const ProducerRating(this.average, this.count);
 }
+
+class AdminReport {
+  final String id;
+  final String reason;
+  final String status;
+  final DateTime createdAt;
+  final String? listingId;
+  final String? listingName;
+  final String? reporterName;
+  final String? reportedName;
+  AdminReport({
+    required this.id,
+    required this.reason,
+    required this.status,
+    required this.createdAt,
+    this.listingId,
+    this.listingName,
+    this.reporterName,
+    this.reportedName,
+  });
+  factory AdminReport.fromJson(Map<String, dynamic> j) {
+    String? nm(Map? m) => m == null
+        ? null
+        : ((m['business_name'] as String?)?.isNotEmpty ?? false)
+            ? m['business_name'] as String
+            : m['full_name'] as String?;
+    return AdminReport(
+      id: j['id'],
+      reason: j['reason'],
+      status: j['status'],
+      createdAt: DateTime.parse(j['created_at']).toLocal(),
+      listingId: j['listing_id'],
+      listingName: (j['listing'] as Map?)?['product_name'],
+      reporterName: nm(j['reporter'] as Map?),
+      reportedName: nm(j['reported'] as Map?),
+    );
+  }
+}

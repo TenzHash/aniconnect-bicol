@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/models.dart';
+import 'push_service.dart';
 
 const _listingSelect =
     '*, category:categories(name), municipality:municipalities(name), '
@@ -40,7 +41,10 @@ class Repository {
         'municipality_id': municipalityId?.toString() ?? '',
       });
 
-  Future<void> signOut() => db.auth.signOut();
+  Future<void> signOut() async {
+    await PushService.unregister(this);
+    await db.auth.signOut();
+  }
 
   // ---- Reference data ----
   Future<List<Municipality>> municipalities() async {
@@ -296,4 +300,26 @@ class Repository {
         'listing_id': listingId,
         'reason': reason.trim(),
       });
+
+  // ---- Push tokens ----
+  Future<void> saveDeviceToken(String token) =>
+      db.rpc('register_device_token', params: {'t': token});
+
+  Future<void> removeDeviceToken(String token) =>
+      db.from('device_tokens').delete().eq('token', token);
+
+  // ---- Admin: reports ----
+  Future<List<AdminReport>> reports() async {
+    final rows = await db
+        .from('reports')
+        .select('*, reporter:profiles!reports_reporter_id_fkey(full_name, business_name), '
+            'reported:profiles!reports_reported_user_id_fkey(full_name, business_name), '
+            'listing:listings(product_name)')
+        .order('created_at', ascending: false)
+        .limit(200);
+    return rows.map<AdminReport>(AdminReport.fromJson).toList();
+  }
+
+  Future<void> setReportStatus(String id, String status) =>
+      db.from('reports').update({'status': status}).eq('id', id);
 }

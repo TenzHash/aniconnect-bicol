@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../models/models.dart';
 import '../../providers.dart';
 import '../shared/widgets.dart';
+import 'admin_reports_screen.dart';
 
 class AdminListingsScreen extends ConsumerWidget {
   const AdminListingsScreen({super.key});
@@ -24,7 +25,14 @@ class AdminListingsScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Moderate listings')),
+      appBar: AppBar(title: const Text('Moderate listings'), actions: [
+        TextButton.icon(
+          icon: const Icon(Icons.flag_outlined),
+          label: const Text('Reports'),
+          onPressed: () => Navigator.push(
+              context, MaterialPageRoute(builder: (_) => const AdminReportsScreen())),
+        ),
+      ]),
       body: AsyncBody<List<Listing>>(
         value: listings,
         onRetry: () => ref.invalidate(adminListingsProvider),
